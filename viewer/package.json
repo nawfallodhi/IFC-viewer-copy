@@ -14,7 +14,7 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "three": "^0.149.0",
-    "web-ifc-three": "^0.0.126"
+    "web-ifc": "^0.0.77"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

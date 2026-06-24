@@ -2,8 +2,8 @@
 
 import { use, useEffect, useRef } from "react"
 import * as THREE from 'three'
-import { IFCLoader } from "web-ifc-three"
-import { OrbitControls } from "three/examples/jsm/Addons.js"
+import * as WebIFC from 'web-ifc'
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 export default function IFCViewer() {
     const containerRef = useRef<HTMLDivElement>(null)
@@ -50,12 +50,23 @@ export default function IFCViewer() {
         controls.dampingFactor = 0.05
 
         //IFC Loader
-        const ifcLoader = new IFCLoader()
-        ifcLoader.ifcManager.setWasmPath('/wasm/')
+        const ifcApi = new WebIFC.IfcAPI()
+        ifcApi.SetWasmPath('/wasm/')
+
+        // --- PLACEHOLDER GEOMETRY (visible while IFC loading is wired up) ---
+        // represents a simple building box so the scene isnt empty
+        const geometry = new THREE.BoxGeometry(5, 3, 5)
+        const material = new THREE.MeshLambertMaterial({ color: 0x4a90d9 })
+        const building = new THREE.Mesh(geometry, material)
+        scene.add(building)
+
+        // add a grid so you can see the ground plane
+        const grid = new THREE.GridHelper(50, 50)
+        scene.add(grid)
 
         //Animation loop?
         const animate = () => {
-        requestAnimationFrame(animate)
+            requestAnimationFrame(animate)
             controls.update()
             renderer.render(scene, camera)
         }
