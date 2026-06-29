@@ -1,102 +1,115 @@
 'use client'
 
-import { use, useEffect, useRef } from "react"
+import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import * as WebIFC from 'web-ifc'
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
+import * as OBC from '@thatopen/components'
 
-export default function IFCViewer() {
-    const containerRef = useRef<HTMLDivElement>(null)
+interface IFCViewerProps {
+  ifcFile: File | null
+}
 
-    useEffect(()=>{
-        if(!containerRef.current){
-            return
+export default function IFCViewer({ ifcFile }: IFCViewerProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const componentsRef = useRef<OBC.Components | null>(null)
+  const worldRef = useRef<OBC.SimpleWorld<OBC.SimpleScene, OBC.OrthoPerspectiveCamera, OBC.SimpleRenderer> | null>(null)
+
+  useEffect(() => {
+    if (!containerRef.current) return
+
+    const setup = async () => {
+      const components = new OBC.Components()
+      componentsRef.current = components
+
+      const worlds = components.get(OBC.Worlds)
+      type MyWorld = OBC.SimpleWorld<OBC.SimpleScene, OBC.OrthoPerspectiveCamera, OBC.SimpleRenderer>
+      const world = worlds.create() as unknown as MyWorld
+      worldRef.current = world
+
+      world.scene = new OBC.SimpleScene(components)
+      world.scene.setup()
+      world.scene.three.background = new THREE.Color(0x1a1a1a)
+
+      world.renderer = new OBC.SimpleRenderer(components, containerRef.current!)
+
+      world.camera = new OBC.OrthoPerspectiveCamera(components)
+      await world.camera.controls.setLookAt(78, 20, -2.2, 26, -4, 25)
+
+      components.init()
+
+      components.get(OBC.Grids).create(world)
+
+      // setup fragments exactly like the docs
+      const workerUrl = await OBC.FragmentsManager.getWorker()
+      const fragments = components.get(OBC.FragmentsManager)
+      fragments.init(workerUrl)
+
+      world.camera.controls.addEventListener('update', () => fragments.core.update())
+
+      fragments.list.onItemSet.add(({ value: model }) => {
+        model.useCamera(world.camera.three)
+        world.scene.three.add(model.object)
+        fragments.core.update(true)
+      })
+
+      fragments.core.models.materials.list.onItemSet.add(({ value: material }) => {
+        if (!('isLodMaterial' in material && material.isLodMaterial)) {
+          material.polygonOffset = true
+          material.polygonOffsetUnits = 1
+          material.polygonOffsetFactor = Math.random()
         }
+      })
 
-        //Setting up the scene/environment
-        const scene = new THREE.Scene()
-        scene.background = new THREE.Color(0x1a1a1a) //Can change
+      const handleResize = () => {
+        world.renderer?.resize()
+        world.camera?.updateAspect()
+      }
+      window.addEventListener('resize', handleResize)
+    }
 
-        // Camera
+    setup().catch(console.error)
 
-        const camera = new THREE.PerspectiveCamera(
-            75,
-            containerRef.current.clientWidth / containerRef.current.clientHeight,
-            0.1,
-            1000
-        )
-        camera.position.set(10,10,10)
-        camera.lookAt(0,0,0)
+    return () => {
+      window.removeEventListener('resize', () => {})
+      componentsRef.current?.dispose()
+    }
+  }, [])
 
-        // Renderer
-        const renderer = new THREE.WebGLRenderer({antialias: true})
-        renderer.setSize(
-            containerRef.current.clientWidth,
-            containerRef.current.clientHeight
-        )
-        containerRef.current.appendChild(renderer.domElement)
+  useEffect(() => {
+    if (!ifcFile || !componentsRef.current || !worldRef.current) return
 
-        // Lighting
-        const ambientLight = new THREE.AmbientLight(0xffffff,0.5)
-        scene.add(ambientLight)
+    const loadIFC = async () => {
+      console.log('Loading IFC file:', ifcFile.name)
 
-        const directionalLight = new THREE.DirectionalLight(0xffffff,1)
-        directionalLight.position.set(10,20,10)
-        scene.add(directionalLight)
+      const components = componentsRef.current!
+      const world = worldRef.current!
 
-        //Controls
-        const controls = new OrbitControls(camera, renderer.domElement)
-        controls.enableDamping = true
-        controls.dampingFactor = 0.05
-
-        //IFC Loader
-        const ifcApi = new WebIFC.IfcAPI()
-        ifcApi.SetWasmPath('/wasm/')
-
-        // --- PLACEHOLDER GEOMETRY (visible while IFC loading is wired up) ---
-        // represents a simple building box so the scene isnt empty
-        const geometry = new THREE.BoxGeometry(5, 3, 5)
-        const material = new THREE.MeshLambertMaterial({ color: 0x4a90d9 })
-        const building = new THREE.Mesh(geometry, material)
-        scene.add(building)
-
-        // add a grid so you can see the ground plane
-        const grid = new THREE.GridHelper(50, 50)
-        scene.add(grid)
-
-        //Animation loop?
-        const animate = () => {
-            requestAnimationFrame(animate)
-            controls.update()
-            renderer.render(scene, camera)
+      const ifcLoader = components.get(OBC.IfcLoader)
+      await ifcLoader.setup({
+        autoSetWasm: false,
+        wasm: {
+          path: 'https://unpkg.com/web-ifc@0.0.77/',
+          absolute: true,
         }
-        animate()
+      })
 
-        //HANDLE WINDOW RESIZE
-        const handleResize = () => {
-            if (!containerRef.current){
-                return
-            } 
-            camera.aspect = containerRef.current.clientWidth / containerRef.current.clientHeight
-            camera.updateProjectionMatrix()
-            renderer.setSize(
-                containerRef.current.clientWidth,
-                containerRef.current.clientHeight
-            )
-        }
-        window.addEventListener('resize', handleResize)
+      const buffer = await ifcFile.arrayBuffer()
+      const data = new Uint8Array(buffer)
+      await ifcLoader.load(data, true, ifcFile.name)
 
-        // cleaning it all up
-        return () => {
-            window.removeEventListener('resize', handleResize)
-            renderer.dispose()
-            containerRef.current?.removeChild(renderer.domElement)
-        }
-    }, [])
-    return(
-        <div
-            ref={containerRef}
-            style={{width:'100%',height: '100vh'}}
-        />    
-    )
+      // fit camera to model after loading
+      await world.camera.fitToItems()
+
+      console.log('IFC model loaded successfully')
+    }
+
+    loadIFC().catch(console.error)
+  }, [ifcFile])
+
+  return (
+    <div
+      ref={containerRef}
+      tabIndex={0}
+      style={{ width: '100%', height: '100vh', outline: 'none' }}
+    />
+  )
 }

@@ -1,7 +1,10 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  /* config options here */
-};
+  turbopack: {},
+  experimental: {
+    optimizePackageImports: ['@thatopen/components', '@thatopen/fragments', 'web-ifc']
+  }
+}
 
-export default nextConfig;
+export default nextConfig

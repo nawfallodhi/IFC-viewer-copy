@@ -6,11 +6,13 @@ import IFCViewer from '../components/IFCviewer'
 export default function Home() {
   const fileInput = useRef<HTMLInputElement>(null)
   const [fileName,setFileName] = useState<string>('')
+  const [ifcFile, setIfcFile] = useState<File | null>(null)
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if(file) {
       setFileName(file.name)
+      setIfcFile(file)
     }
   }
 
@@ -20,7 +22,7 @@ export default function Home() {
       <div style={{
         position: 'absolute',
         top: '20px',
-        left: '20px',
+        left: '1100px',
         zIndex: 100,
         display: 'flex',
         flexDirection: 'column',
@@ -54,7 +56,7 @@ export default function Home() {
         />
       </div>
 
-      <IFCViewer />
+      <IFCViewer ifcFile={ifcFile} />
     </main>
   )
 }
