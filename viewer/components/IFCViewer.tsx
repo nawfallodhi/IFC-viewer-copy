@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import * as OBC from '@thatopen/components'
+import Stats from 'stats.js'
 
 interface IFCViewerProps {
   ifcFile: File | null
@@ -37,6 +38,15 @@ export default function IFCViewer({ ifcFile }: IFCViewerProps) {
       components.init()
 
       components.get(OBC.Grids).create(world)
+
+      //stats
+      const stats = new Stats();
+      stats.showPanel(2);
+      document.body.append(stats.dom);
+      stats.dom.style.left = "0px";
+      stats.dom.style.zIndex = "unset";
+      world.renderer.onBeforeUpdate.add(() => stats.begin());
+      world.renderer.onAfterUpdate.add(() => stats.end());
 
       // setup fragments exactly like the docs
       const workerUrl = await OBC.FragmentsManager.getWorker()
