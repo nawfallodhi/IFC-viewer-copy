@@ -3,28 +3,43 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import * as OBC from '@thatopen/components'
+import * as FRAGS from '@thatopen/fragments'
 import Stats from 'stats.js'
 
 interface IFCViewerProps {
   ifcFile: File | null
+  onItemClick: (data: FRAGS.ItemData | null) => void
 }
 
-export default function IFCViewer({ ifcFile }: IFCViewerProps) {
+export default function IFCViewer({ ifcFile, onItemClick }: IFCViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const componentsRef = useRef<OBC.Components | null>(null)
-  const worldRef = useRef<OBC.SimpleWorld<OBC.SimpleScene, OBC.OrthoPerspectiveCamera, OBC.SimpleRenderer> | null>(null)
+  const hasInitialized = useRef(false)
+  const setupPromiseRef = useRef<Promise<{
+    components: OBC.Components
+    world: OBC.SimpleWorld<OBC.SimpleScene, OBC.OrthoPerspectiveCamera, OBC.SimpleRenderer>
+    ifcLoader: OBC.IfcLoader
+    handleClick : ()=> Promise<void>
+    handleResize: ()=> void
+  }> | null>(null)
+  const onItemClickRef = useRef(onItemClick)
 
+  // keep latest callback without re-running setup
   useEffect(() => {
-    if (!containerRef.current) return
+    onItemClickRef.current = onItemClick
+  }, [onItemClick])
+
+  // --- INITIAL SCENE SETUP (runs exactly once) ---
+  useEffect(() => {
+    if (!containerRef.current || hasInitialized.current) return
+    hasInitialized.current = true
 
     const setup = async () => {
+      console.log('SETUP Called')
       const components = new OBC.Components()
-      componentsRef.current = components
 
       const worlds = components.get(OBC.Worlds)
       type MyWorld = OBC.SimpleWorld<OBC.SimpleScene, OBC.OrthoPerspectiveCamera, OBC.SimpleRenderer>
       const world = worlds.create() as unknown as MyWorld
-      worldRef.current = world
 
       world.scene = new OBC.SimpleScene(components)
       world.scene.setup()
@@ -39,16 +54,16 @@ export default function IFCViewer({ ifcFile }: IFCViewerProps) {
 
       components.get(OBC.Grids).create(world)
 
-      //stats
-      const stats = new Stats();
-      stats.showPanel(2);
-      document.body.append(stats.dom);
-      stats.dom.style.left = "0px";
-      stats.dom.style.zIndex = "unset";
-      world.renderer.onBeforeUpdate.add(() => stats.begin());
-      world.renderer.onAfterUpdate.add(() => stats.end());
+      // stats
+      const stats = new Stats()
+      stats.showPanel(2)
+      document.body.append(stats.dom)
+      stats.dom.style.left = '0px'
+      stats.dom.style.zIndex = 'unset'
+      world.renderer.onBeforeUpdate.add(() => stats.begin())
+      world.renderer.onAfterUpdate.add(() => stats.end())
 
-      // setup fragments exactly like the docs
+      // fragments - must finish before ifc loader setup
       const workerUrl = await OBC.FragmentsManager.getWorker()
       const fragments = components.get(OBC.FragmentsManager)
       fragments.init(workerUrl)
@@ -69,30 +84,7 @@ export default function IFCViewer({ ifcFile }: IFCViewerProps) {
         }
       })
 
-      const handleResize = () => {
-        world.renderer?.resize()
-        world.camera?.updateAspect()
-      }
-      window.addEventListener('resize', handleResize)
-    }
-
-    setup().catch(console.error)
-
-    return () => {
-      window.removeEventListener('resize', () => {})
-      componentsRef.current?.dispose()
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!ifcFile || !componentsRef.current || !worldRef.current) return
-
-    const loadIFC = async () => {
-      console.log('Loading IFC file:', ifcFile.name)
-
-      const components = componentsRef.current!
-      const world = worldRef.current!
-
+      // ifc loader
       const ifcLoader = components.get(OBC.IfcLoader)
       await ifcLoader.setup({
         autoSetWasm: false,
@@ -102,17 +94,71 @@ export default function IFCViewer({ ifcFile }: IFCViewerProps) {
         }
       })
 
+      // raycaster click handling - uses ref so it always calls latest onItemClick
+      const handleClick = async () => {
+        const casters = components.get(OBC.Raycasters)
+        const caster = casters.get(world)
+        const result = await caster.castRay() as any
+
+        if (!result) {
+          onItemClickRef.current(null)
+          return
+        }
+
+        const modelId = result.fragments.modelId
+        const model = fragments.list.get(modelId)
+        if (!model) return
+
+        const [data] = await model.getItemsData([result.localId])
+        onItemClickRef.current(data)
+      }
+      containerRef.current!.addEventListener('click', handleClick)
+
+      const handleResize = () => {
+        world.renderer?.resize()
+        world.camera?.updateAspect()
+      }
+      window.addEventListener('resize', handleResize)
+
+      return { components, world, ifcLoader, handleClick, handleResize }
+    }
+
+    setupPromiseRef.current = setup().then((result) => {
+      console.log('SETUP COMPLETE')
+      return result
+    }).catch((err) => {
+      console.error('SETUP FAILED:', err)
+      throw err
+    })
+
+    return () => {
+      setupPromiseRef.current?.then(({ components, handleClick, handleResize }) => {
+        containerRef.current?.removeEventListener('click', handleClick)
+        window.removeEventListener('resize', handleResize)
+        components.dispose()
+      })
+    }
+  }, [])
+
+  // --- LOAD IFC FILE (waits for setup to be truly done) ---
+  useEffect(() => {
+    if (!ifcFile || !setupPromiseRef.current) return
+
+    const load = async () => {
+      const { world, ifcLoader } = await setupPromiseRef.current!
+
+      console.log('Loading IFC file:', ifcFile.name)
+
       const buffer = await ifcFile.arrayBuffer()
       const data = new Uint8Array(buffer)
       await ifcLoader.load(data, true, ifcFile.name)
 
-      // fit camera to model after loading
       await world.camera.fitToItems()
 
       console.log('IFC model loaded successfully')
     }
 
-    loadIFC().catch(console.error)
+    load().catch(console.error)
   }, [ifcFile])
 
   return (
