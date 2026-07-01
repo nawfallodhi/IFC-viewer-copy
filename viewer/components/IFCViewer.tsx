@@ -9,26 +9,25 @@ import Stats from 'stats.js'
 interface IFCViewerProps {
   ifcFile: File | null
   onItemClick: (data: FRAGS.ItemData | null) => void
+  viewerRef?: React.MutableRefObject<{ resetVisibility: () => void } | null>
 }
 
-export default function IFCViewer({ ifcFile, onItemClick }: IFCViewerProps) {
+export default function IFCViewer({ ifcFile, onItemClick, viewerRef }: IFCViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const hasInitialized = useRef(false)
   const setupPromiseRef = useRef<Promise<{
     components: OBC.Components
     world: OBC.SimpleWorld<OBC.SimpleScene, OBC.OrthoPerspectiveCamera, OBC.SimpleRenderer>
     ifcLoader: OBC.IfcLoader
-    handleClick : ()=> Promise<void>
-    handleResize: ()=> void
+    handleClick: (e: MouseEvent) => Promise<void>
+    handleResize: () => void
   }> | null>(null)
   const onItemClickRef = useRef(onItemClick)
 
-  // keep latest callback without re-running setup
   useEffect(() => {
     onItemClickRef.current = onItemClick
   }, [onItemClick])
 
-  // --- INITIAL SCENE SETUP (runs exactly once) ---
   useEffect(() => {
     if (!containerRef.current || hasInitialized.current) return
     hasInitialized.current = true
@@ -63,7 +62,7 @@ export default function IFCViewer({ ifcFile, onItemClick }: IFCViewerProps) {
       world.renderer.onBeforeUpdate.add(() => stats.begin())
       world.renderer.onAfterUpdate.add(() => stats.end())
 
-      // fragments - must finish before ifc loader setup
+      // fragments
       const workerUrl = await OBC.FragmentsManager.getWorker()
       const fragments = components.get(OBC.FragmentsManager)
       fragments.init(workerUrl)
@@ -94,13 +93,28 @@ export default function IFCViewer({ ifcFile, onItemClick }: IFCViewerProps) {
         }
       })
 
-      // raycaster click handling - uses ref so it always calls latest onItemClick
-      const handleClick = async () => {
+      // hider for isolation
+      const hider = components.get(OBC.Hider)
+
+      // expose reset visibility to parent via ref
+      if (viewerRef) {
+        viewerRef.current = {
+          resetVisibility: async () => {
+            await hider.set(true)
+            await fragments.core.update(true)
+          }
+        }
+      }
+
+      // click handler
+      const handleClick = async (e: MouseEvent) => {
         const casters = components.get(OBC.Raycasters)
         const caster = casters.get(world)
         const result = await caster.castRay() as any
 
         if (!result) {
+          await hider.set(true)
+          await fragments.core.update(true)
           onItemClickRef.current(null)
           return
         }
@@ -108,6 +122,12 @@ export default function IFCViewer({ ifcFile, onItemClick }: IFCViewerProps) {
         const modelId = result.fragments.modelId
         const model = fragments.list.get(modelId)
         if (!model) return
+
+        const modelIdMap: OBC.ModelIdMap = {
+          [modelId]: new Set([result.localId])
+        }
+        await hider.isolate(modelIdMap)
+        await fragments.core.update(true)
 
         const [data] = await model.getItemsData([result.localId])
         onItemClickRef.current(data)
@@ -125,7 +145,7 @@ export default function IFCViewer({ ifcFile, onItemClick }: IFCViewerProps) {
 
     setupPromiseRef.current = setup().then((result) => {
       console.log('SETUP COMPLETE')
-      return result
+      return result!
     }).catch((err) => {
       console.error('SETUP FAILED:', err)
       throw err
@@ -140,7 +160,6 @@ export default function IFCViewer({ ifcFile, onItemClick }: IFCViewerProps) {
     }
   }, [])
 
-  // --- LOAD IFC FILE (waits for setup to be truly done) ---
   useEffect(() => {
     if (!ifcFile || !setupPromiseRef.current) return
 

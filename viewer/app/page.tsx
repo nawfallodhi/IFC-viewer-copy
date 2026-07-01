@@ -9,6 +9,7 @@ export default function Home() {
   const [fileName, setFileName] = useState<string>('')
   const [ifcFile, setIfcFile] = useState<File | null>(null)
   const [selectedItem, setSelectedItem] = useState<FRAGS.ItemData | null>(null)
+  const viewerRef = useRef<{ resetVisibility: () => void } | null>(null)
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -22,7 +23,11 @@ export default function Home() {
     setSelectedItem(data)
   }
 
-  // helper to safely extract attribute values
+  const handleResetVisibility = () => {
+    viewerRef.current?.resetVisibility()
+    setSelectedItem(null)
+  }
+
   const getAttr = (key: string) => {
     if (!selectedItem) return null
     const attr = (selectedItem as any)[key]
@@ -32,7 +37,7 @@ export default function Home() {
 
   return (
     <main style={{ width: '100vw', height: '100vh', position: 'relative' }}>
-      {/* upload button */}
+      {/* toolbar */}
       <div style={{
         position: 'absolute',
         top: '20px',
@@ -56,6 +61,22 @@ export default function Home() {
         >
           Load IFC File
         </button>
+        {ifcFile && (
+          <button
+            onClick={handleResetVisibility}
+            style={{
+              padding: '10px 20px',
+              background: '#555',
+              color: 'white',
+              border: 'none',
+              borderRadius: '6px',
+              cursor: 'pointer',
+              fontFamily: 'sans-serif'
+            }}
+          >
+            Reset View
+          </button>
+        )}
         {fileName && (
           <span style={{ color: 'white', fontSize: '12px' }}>
             Loaded: {fileName}
@@ -70,7 +91,7 @@ export default function Home() {
         />
       </div>
 
-      {/* metadata panel - Task 3 */}
+      {/* metadata panel */}
       {selectedItem && (
         <div style={{
           position: 'absolute',
@@ -121,14 +142,17 @@ export default function Home() {
         </div>
       )}
 
-      <IFCViewer ifcFile={ifcFile} onItemClick={handleItemClick} />
+      <IFCViewer
+        ifcFile={ifcFile}
+        onItemClick={handleItemClick}
+        viewerRef={viewerRef}
+      />
     </main>
   )
 }
 
 function PropertyRow({ label, value }: { label: string; value: any }) {
   if (value === null || value === undefined) return null
-
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
       <span style={{ color: '#888' }}>{label}</span>
