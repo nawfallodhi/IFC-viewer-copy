@@ -9,10 +9,15 @@ import Stats from 'stats.js'
 interface IFCViewerProps {
   ifcFile: File | null
   onItemClick: (data: FRAGS.ItemData | null) => void
-  viewerRef?: React.MutableRefObject<{ resetVisibility: () => void } | null>
+  onCategoriesLoaded?: (categories: string[]) => void
+  viewerRef?: React.MutableRefObject<{
+    resetVisibility: () => void
+    toggleCategory: (category: string, visible: boolean) => void
+    isolateCategories: (categories: string[]) => void
+  } | null>
 }
 
-export default function IFCViewer({ ifcFile, onItemClick, viewerRef }: IFCViewerProps) {
+export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, viewerRef }: IFCViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const hasInitialized = useRef(false)
   const setupPromiseRef = useRef<Promise<{
@@ -53,7 +58,6 @@ export default function IFCViewer({ ifcFile, onItemClick, viewerRef }: IFCViewer
 
       components.get(OBC.Grids).create(world)
 
-      // stats
       const stats = new Stats()
       stats.showPanel(2)
       document.body.append(stats.dom)
@@ -62,7 +66,6 @@ export default function IFCViewer({ ifcFile, onItemClick, viewerRef }: IFCViewer
       world.renderer.onBeforeUpdate.add(() => stats.begin())
       world.renderer.onAfterUpdate.add(() => stats.end())
 
-      // fragments
       const workerUrl = await OBC.FragmentsManager.getWorker()
       const fragments = components.get(OBC.FragmentsManager)
       fragments.init(workerUrl)
@@ -83,7 +86,6 @@ export default function IFCViewer({ ifcFile, onItemClick, viewerRef }: IFCViewer
         }
       })
 
-      // ifc loader
       const ifcLoader = components.get(OBC.IfcLoader)
       await ifcLoader.setup({
         autoSetWasm: false,
@@ -93,28 +95,44 @@ export default function IFCViewer({ ifcFile, onItemClick, viewerRef }: IFCViewer
         }
       })
 
-      // hider for isolation
       const hider = components.get(OBC.Hider)
 
-      // expose reset visibility to parent via ref
       if (viewerRef) {
         viewerRef.current = {
           resetVisibility: async () => {
             await hider.set(true)
             await fragments.core.update(true)
-          }
+          },
+          toggleCategory: async (category: string, visible: boolean) => {
+            const modelIdMap: OBC.ModelIdMap = {}
+            for (const [, model] of fragments.list) {
+              const items = await model.getItemsOfCategories([new RegExp(`^${category}$`)])
+              const localIds = Object.values(items).flat()
+              modelIdMap[model.modelId] = new Set(localIds)
+            }
+            await hider.set(visible, modelIdMap)
+            await fragments.core.update(true)
+          },
+          isolateCategories: async (categories: string[]) => {
+            const modelIdMap: OBC.ModelIdMap = {}
+            const categoriesRegex = categories.map(cat => new RegExp(`^${cat}$`))
+            for (const [, model] of fragments.list) {
+              const items = await model.getItemsOfCategories(categoriesRegex)
+              const localIds = Object.values(items).flat()
+              modelIdMap[model.modelId] = new Set(localIds)
+            }
+            await hider.isolate(modelIdMap)
+            await fragments.core.update(true)
         }
       }
+    }
 
-      // click handler
       const handleClick = async (e: MouseEvent) => {
         const casters = components.get(OBC.Raycasters)
         const caster = casters.get(world)
         const result = await caster.castRay() as any
 
         if (!result) {
-          await hider.set(true)
-          await fragments.core.update(true)
           onItemClickRef.current(null)
           return
         }
@@ -126,8 +144,6 @@ export default function IFCViewer({ ifcFile, onItemClick, viewerRef }: IFCViewer
         const modelIdMap: OBC.ModelIdMap = {
           [modelId]: new Set([result.localId])
         }
-        await hider.isolate(modelIdMap)
-        await fragments.core.update(true)
 
         const [data] = await model.getItemsData([result.localId])
         onItemClickRef.current(data)
@@ -164,7 +180,7 @@ export default function IFCViewer({ ifcFile, onItemClick, viewerRef }: IFCViewer
     if (!ifcFile || !setupPromiseRef.current) return
 
     const load = async () => {
-      const { world, ifcLoader } = await setupPromiseRef.current!
+      const { world, ifcLoader, components } = await setupPromiseRef.current!
 
       console.log('Loading IFC file:', ifcFile.name)
 
@@ -175,6 +191,17 @@ export default function IFCViewer({ ifcFile, onItemClick, viewerRef }: IFCViewer
       await world.camera.fitToItems()
 
       console.log('IFC model loaded successfully')
+
+      // fetch categories after model fully loaded
+      const fragments = components.get(OBC.FragmentsManager)
+      const categorySet = new Set<string>()
+      for (const [, model] of fragments.list) {
+        const cats = await model.getItemsWithGeometryCategories()
+        for (const cat of cats) {
+          if (cat) categorySet.add(cat)
+        }
+      }
+      onCategoriesLoaded?.([...categorySet].sort())
     }
 
     load().catch(console.error)
