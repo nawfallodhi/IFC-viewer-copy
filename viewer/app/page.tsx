@@ -347,17 +347,89 @@ export default function Home() {
 
           {/* selected clash detail */}
           {selectedClash && (
-            <div style={{
-              padding: '14px 16px',
-              borderTop: '1px solid #333',
-              background: 'rgba(0,0,0,0.3)'
-            }}>
-              <p style={{ margin: '0 0 6px 0', color: '#aaa', fontSize: '11px', textTransform: 'uppercase' }}>
-                Suggested Fix
-              </p>
-              <p style={{ margin: 0, fontSize: '13px', lineHeight: '1.5' }}>
-                {selectedClash.suggestedFix}
-              </p>
+            <div
+              style={{
+                padding: '14px 16px',
+                borderTop: '1px solid #333',
+                background: 'rgba(0,0,0,0.3)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px'
+              }}
+            >
+              <h4
+                style={{
+                  margin: 0,
+                  fontSize: '14px',
+                  color: '#fff'
+                }}
+              >
+                AI Review
+              </h4>
+
+              <PropertyRow
+                label="Severity"
+                value={severityLabel(selectedClash.severity)}
+              />
+
+              <PropertyRow
+                label="Category"
+                value={selectedClash.category}
+              />
+
+              <PropertyRow
+                label="Code"
+                value={selectedClash.code}
+              />
+
+              <PropertyRow
+                label="Element"
+                value={selectedClash.elementRef}
+              />
+
+              <div>
+                <p
+                  style={{
+                    margin: '0 0 4px 0',
+                    color: '#888',
+                    fontSize: '11px',
+                    textTransform: 'uppercase'
+                  }}
+                >
+                  Issue Explanation
+                </p>
+
+                <p
+                  style={{
+                    margin: 0,
+                    lineHeight: '1.5'
+                  }}
+                >
+                  {selectedClash.description}
+                </p>
+              </div>
+
+              <div>
+                <p
+                  style={{
+                    margin: '0 0 4px 0',
+                    color: '#888',
+                    fontSize: '11px',
+                    textTransform: 'uppercase'
+                  }}
+                >
+                  Suggested Fix
+                </p>
+
+                <p
+                  style={{
+                    margin: 0,
+                    lineHeight: '1.5'
+                  }}
+                >
+                  {selectedClash.suggestedFix}
+                </p>
+              </div>
             </div>
           )}
         </div>
