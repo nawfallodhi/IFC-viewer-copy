@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import * as OBC from '@thatopen/components'
 import * as FRAGS from '@thatopen/fragments'
 import Stats from 'stats.js'
+import { Clash } from '../lib/mockClashes'
 
 interface IFCViewerProps {
   ifcFile: File | null
@@ -14,6 +15,8 @@ interface IFCViewerProps {
     resetVisibility: () => void
     toggleCategory: (category: string, visible: boolean) => void
     isolateCategories: (categories: string[]) => void
+    addClashMarkers:(clashes: Clash[]) => void
+    focusClash: (clash:Clash) => void
   } | null>
 }
 
@@ -97,6 +100,16 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
 
       const hider = components.get(OBC.Hider)
 
+      //clash marker systems
+
+      const clashMarkers: THREE.Mesh[] = []
+
+      const severityColor = (severity:string)=>{
+        if(severity === 'critical') return 0xff3333
+        if(severity === 'warning') return 0xffaa00
+        return 0x33cc66 //if code resolved
+      }
+
       if (viewerRef) {
         viewerRef.current = {
           resetVisibility: async () => {
@@ -123,9 +136,45 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
             }
             await hider.isolate(modelIdMap)
             await fragments.core.update(true)
+          },
+          addClashMarkers: (clashes: Clash[]) => {
+            // remove existing markers
+            for (const marker of clashMarkers) {
+              world.scene.three.remove(marker)
+              marker.geometry.dispose()
+            }
+            clashMarkers.length = 0
+
+            // add new markers
+            for (const clash of clashes) {
+              const geometry = new THREE.SphereGeometry(0.3, 16, 16)
+              const material = new THREE.MeshStandardMaterial({
+                color: severityColor(clash.severity),
+                emissive: severityColor(clash.severity),
+                emissiveIntensity: 0.3,
+                transparent: true,
+                opacity: 0.85
+              })
+              const sphere = new THREE.Mesh(geometry, material)
+              sphere.position.set(clash.position.x, clash.position.y, clash.position.z)
+              sphere.name = `clash-${clash.id}`
+              world.scene.three.add(sphere)
+              clashMarkers.push(sphere)
+            }
+
+            fragments.core.update(true)
+          },
+
+          focusClash: (clash: Clash) => {
+            const { x, y, z } = clash.position
+            world.camera.controls.setLookAt(
+              x + 5, y + 5, z + 5,
+              x, y, z,
+              true
+            )
+          }
         }
       }
-    }
 
       const handleClick = async (e: MouseEvent) => {
         const casters = components.get(OBC.Raycasters)
