@@ -6,3 +6,4 @@ python-multipart
 paddlepaddle
 paddleocr
 pdf2image
+chromadb
