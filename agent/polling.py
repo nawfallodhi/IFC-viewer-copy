@@ -4,13 +4,40 @@ import requests
 import config
 from auth import get_headers
 
+AI_RUNTIME_URL = "http://localhost:8000"
+
 def process_ocr_job(job):
     """
     handles OCR jobs zainab
     """
     print(f"Processing OCR job {job['job_id']}...")
-    # --- Zainab's OCR engine goes here ---
-    return True
+
+    file_path = job.get("file_path")
+    if not file_path:
+        print("No file path provided")
+        return False
+    try:
+        with open(file_path, "rb") as f:
+            filename = file_path.split("\\")[-1].split("/")[-1]
+            files = {"file": (filename,f)}
+            response = requests.post(
+                f"{AI_RUNTIME_URL}/ocr",
+                files =files,
+                timeout=120
+            )
+
+        if response.status_code == 200:
+            print(f"OCR job {job['job_id']} completed successfully")
+            return response.json()
+        else:
+            print(f"OCR job failed: {response.status_code}")
+            return False
+    except FileNotFoundError:
+        print("File not found:", file_path)
+        return False
+    except requests.exceptions.ConnectionError:
+        print("Could not reach ai_runtime")
+        return False
 
 
 def process_ifc_job(job):
