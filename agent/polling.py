@@ -6,6 +6,18 @@ from auth import get_headers
 
 AI_RUNTIME_URL = "http://localhost:8000"
 
+def check_ai_runtime_health():
+    """
+    checks if Zainabs ai_runtime is runnning before attempting any jobs
+    """
+    try:
+        response = requests.get(f"{AI_RUNTIME_URL}/health",timeout=5)
+        if response.status == 200:
+            data = response.json()
+            return data.get("ollama_running",False)
+    except requests.exceptions.ConnectionError:
+        return False
+
 def process_ocr_job(job):
     """
     handles OCR jobs zainab
