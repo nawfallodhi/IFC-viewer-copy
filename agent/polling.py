@@ -3,6 +3,7 @@ import threading
 import requests
 import config
 from auth import get_headers
+from status import record_job
 
 AI_RUNTIME_URL = "http://localhost:8000"
 
@@ -218,16 +219,20 @@ def process_job(job):
     
     job_id = job["job_id"]
     job_type = job["type"]
+    start_time = time.time()
     
     print(f"picking up job {job_id} - type: {job_type}")
 
-    if job_type in ["ocr", "review","document"]:
+    if job_type in ["ocr", "review","document","search"]:
         if not check_ai_runtime_health():
             print("ai runtime not running")
-            update_job_status(job_id,"failed",error="local runtime not available")
+            update_job_status(job_id, "failed", error="Local AI runtime not available")
+            record_job(job_id, job_type, "failed", error="Local AI runtime not available")
+            return
     
     # tell cloud this job is now running/processing
     update_job_status(job_id, "Processing")
+    record_job(job_id, job_type, "processing")
     
     try:
         # route to correct handler based on job type
@@ -253,18 +258,26 @@ def process_job(job):
             # unknown job type
             print(f"Unknown job type: {job_type}")
             update_job_status(job_id, "failed", error=f"Unknown job type: {job_type}")
+            record_job(job_id, job_type,"failed", error=f"UNknown job type:{job_type}")
             return
+        
+        duration = int((time.time() - start_time) * 1000)
         
         # if handler returned True - job succeeded
         if success:
             update_job_status(job_id, "completed")
+            record_job(job_id, job_type, "completed", duration=duration)
         else:
             update_job_status(job_id, "failed", error="Job returned unsuccessful")
+            record_job(job_id, job_type, "failed", duration=duration)
     
     # catches any unexpected crash during processing
     except Exception as e:
+        duration = int((time.time() - start_time) * 1000)
         print(f"Job {job_id} crashed: {str(e)}")
         update_job_status(job_id, "failed", error=str(e))
+        record_job(job_id, job_type, "failed", duration=duration, error=str(e))
+
 
 
 def poll_jobs():
