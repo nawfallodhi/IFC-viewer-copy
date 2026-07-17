@@ -8,7 +8,7 @@ This is the hand-off point between your OCR/parsing pipeline and his
 AI review pipeline — keep this format stable since he builds on top of it.
 """
 
-from document_parser import parse_ocr_blocks
+from .document_parser import parse_ocr_blocks
 
 
 def extract_redline_data(ocr_blocks, source_filename=None):

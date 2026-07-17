@@ -1,10 +1,10 @@
 import os
 import shutil
 from fastapi import FastAPI, UploadFile, File
-import config
-from model_service import check_health, list_models, load_model
-from registration import register_device, is_registered
-from heartbeat import start_heartbeat, get_last_heartbeat_status
+from . import config
+from .model_service import check_health, list_models, load_model
+from .registration import register_device, is_registered
+from .heartbeat import start_heartbeat, get_last_heartbeat_status
 from ocr.ocr_engine import extract_from_image, extract_from_pdf
 from ocr.document_parser import parse_document
 from ocr.redline_extraction import extract_redline_data

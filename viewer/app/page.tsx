@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import * as FRAGS from '@thatopen/fragments'
 import IFCViewer from '../components/IFCViewer'
 import { mockClashes, Clash } from '../lib/mockClashes'
+import Link from "next/link";
 
 export default function Home() {
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -125,6 +126,24 @@ export default function Home() {
         >
           Load IFC File
         </button>
+
+        <Link
+          href="/dashboard"
+          style={{
+            padding: '10px 20px',
+            background: '#222',
+            color: '#aaa',
+            border: '1px solid #333',
+            borderRadius: '6px',
+            cursor: 'pointer',
+            fontFamily: 'sans-serif',
+            fontSize: '13px',
+            textDecoration: 'none',
+            textAlign: 'center'
+          }}
+        >
+          Processing Dashboard
+        </Link>
 
         {ifcFile && (
           <>
