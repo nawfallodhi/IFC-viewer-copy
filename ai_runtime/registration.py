@@ -3,7 +3,7 @@ import platform
 import json
 import os
 import requests
-from .import config
+import config
 from .auth import get_headers
 
 

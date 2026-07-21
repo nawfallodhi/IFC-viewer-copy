@@ -1,5 +1,5 @@
 import requests
-from .import config
+import config
 
 
 def login():

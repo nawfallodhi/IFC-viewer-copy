@@ -1,26 +1,38 @@
+"""
+Krafzen Local AI Node — Main FastAPI Application
+
+Exposes all local AI processing endpoints:
+- Health & model management (Ollama)
+- OCR & document processing (PaddleOCR)
+- RAG retrieval (ChromaDB)
+- Hybrid routing (local vs cloud dispatcher)
+
+Node registration, heartbeat and auth are handled by the agent/ layer (Nawfal).
+This service focuses purely on AI processing.
+"""
+
 import os
+import sys
 import shutil
 from fastapi import FastAPI, UploadFile, File
-from . import config
-from .model_service import check_health, list_models, load_model
-from .registration import register_device, is_registered
-from .heartbeat import start_heartbeat, get_last_heartbeat_status
-from ocr.ocr_engine import extract_from_image, extract_from_pdf
-from ocr.document_parser import parse_document
-from ocr.redline_extraction import extract_redline_data
+
+# Add parent directory so we can import from sibling folders
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from model_service import check_health, list_models, load_model
+from ocr_engine import extract_from_image, extract_from_pdf
+from document_parser import parse_document
+from redline_extraction import extract_redline_data
+
+# Import routers from RAG and routing layers
+from rag.rag_routes import router as rag_router
+from routing.routing_routes import router as routing_router
 
 app = FastAPI(title="Krafzen Local AI Node")
 
-
-@app.on_event("startup")
-def startup_event():
-    """
-    Runs once when the server starts:
-    1. Attempt device registration (will fail gracefully - cloud endpoint not built yet)
-    2. Start the background heartbeat loop regardless, so it's ready once cloud side exists
-    """
-    register_device()
-    start_heartbeat()
+# Mount routers
+app.include_router(rag_router)
+app.include_router(routing_router)
 
 
 @app.get("/health")
@@ -37,7 +49,7 @@ def models():
 
 @app.post("/chat")
 def chat(prompt: str, model: str = "llama3"):
-    """Sends a prompt to a model and returns the response."""
+    """Sends a prompt to a local Ollama model and returns the response."""
     return load_model(model, prompt)
 
 
@@ -71,9 +83,8 @@ async def ocr(file: UploadFile = File(...)):
 @app.post("/documents")
 async def documents(file: UploadFile = File(...)):
     """
-    Runs OCR on an uploaded document, then parses the extracted text into
-    structured engineering data (dimensions, revisions, notes) and
-    redline-ready output for downstream use (e.g. Fareez's pipeline).
+    Runs OCR then parses extracted text into structured engineering data
+    (dimensions, revisions, notes, annotations) for Fareez's redline pipeline.
     """
     temp_path = f"_upload_{file.filename}"
     with open(temp_path, "wb") as f:
@@ -91,13 +102,3 @@ async def documents(file: UploadFile = File(...)):
     finally:
         if os.path.exists(temp_path):
             os.remove(temp_path)
-
-
-@app.get("/node-status")
-def node_status():
-    """Reports this local node's registration and heartbeat status."""
-    return {
-        "registered": is_registered(),
-        "device_id": config.DEVICE_ID,
-        "last_heartbeat": get_last_heartbeat_status()
-    }
