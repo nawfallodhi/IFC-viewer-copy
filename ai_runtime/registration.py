@@ -4,7 +4,7 @@ import json
 import os
 import requests
 import config
-from .auth import get_headers
+from auth import get_headers
 
 
 def get_device_info():

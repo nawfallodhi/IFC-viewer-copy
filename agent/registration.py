@@ -1,53 +1,89 @@
 import uuid
 import platform
+import json
+import os
 import requests
 import config
 from auth import get_headers
 
+
 def get_device_info():
+    """Collects identifying info about this local machine."""
     return {
-        "device_id": str(uuid.uuid4()),  # generates a unique ID for this machine
-        "os": platform.system(),          # Windows, Linux, Mac
-        "os_version": platform.version(), # exact OS version
-        "machine_name": platform.node(),  # computer's name on the network
-        "processor": platform.processor() # CPU info
+        "device_id": str(uuid.uuid4()),
+        "os": platform.system(),
+        "os_version": platform.version(),
+        "machine_name": platform.node(),
+        "processor": platform.processor()
     }
 
-# registers machine on cloud, only has to be run once, device token gets saved after
 
-"""
-IMPORTANT
+def save_token_to_file():
+    """Persists device_id and device_token to a local file so it survives restarts."""
+    data = {
+        "device_id": config.DEVICE_ID,
+        "device_token": config.DEVICE_TOKEN
+    }
+    with open(config.TOKEN_FILE, "w") as f:
+        json.dump(data, f)
+    print(f"Device credentials saved to {config.TOKEN_FILE}")
 
-Right now DEVICE_TOKEN lives in memory (config.py) and disappears when the agent restarts. In the real version we have to save it to a local file so it persists.
 
-"""
+def load_token_from_file():
+    """Loads device_id and device_token from file if they exist, into config."""
+    if not os.path.exists(config.TOKEN_FILE):
+        return False
+    try:
+        with open(config.TOKEN_FILE, "r") as f:
+            data = json.load(f)
+        config.DEVICE_ID = data.get("device_id")
+        config.DEVICE_TOKEN = data.get("device_token")
+        if config.DEVICE_ID and config.DEVICE_TOKEN:
+            print(f"Loaded existing device registration: {config.DEVICE_ID}")
+            return True
+        return False
+    except (json.JSONDecodeError, KeyError):
+        print("Token file was corrupted or incomplete, ignoring it.")
+        return False
+
+
 def register_device():
-    print("registering device...")
+    """
+    Registers this machine with Krafzen Cloud (only needs to run once).
+    Saves the returned device_id/device_token to disk so it persists across restarts.
+    """
+    # If we already have valid saved credentials, skip re-registering
+    if load_token_from_file():
+        print("Device already registered, skipping registration.")
+        return True
 
+    print("Registering device...")
     device_info = get_device_info()
-
     try:
         response = requests.post(
-            f"{config.API_URL}/agent/register", #placeholder once again
-            json= device_info,
-            headers=get_headers()               # attaching jwt so auth remains
+            f"{config.API_URL}/agent/register",  # placeholder - not built yet on cloud side
+            json=device_info,
+            headers=get_headers(),
+            timeout=5
         )
-
         if response.status_code == 200:
             data = response.json()
-
             config.DEVICE_ID = data["device_id"]
             config.DEVICE_TOKEN = data["device_token"]
-
-            print("Device registered,",config.DEVICE_ID)
+            save_token_to_file()
+            print(f"Device registered: {config.DEVICE_ID}")
             return True
         else:
-            print("device reg failed, ",response.status_code)
+            print(f"Device registration failed: {response.status_code}")
             return False
     except requests.exceptions.ConnectionError:
-        print("Could not reach Krafzen servers during registration.")
+        print("Could not reach Krafzen servers during registration (expected - cloud endpoint not built yet)")
         return False
-    
+    except requests.exceptions.Timeout:
+        print("Registration request timed out")
+        return False
+
 
 def is_registered():
+    """Returns True if this device has a stored device token."""
     return config.DEVICE_TOKEN is not None
