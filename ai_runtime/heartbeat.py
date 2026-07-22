@@ -2,7 +2,7 @@ import time
 import threading
 import requests
 import config
-from .auth import get_headers
+from auth import get_headers
 
 _last_heartbeat_status = {"sent": False, "timestamp": None, "error": None}
 
