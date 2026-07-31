@@ -1,0 +1,33 @@
+{
+  "projectId": "demo",
+  "revision": 1,
+  "createdAt": "2026-07-31",
+
+  "elements": [
+    {
+      "guid": "wall-001",
+      "type": "Wall",
+      "name": "Exterior Wall",
+
+      "level": "Ground",
+
+      "properties": {
+        "length": 5,
+        "height": 3
+      }
+    },
+
+    {
+      "guid": "door-001",
+      "type": "Door",
+      "name": "Front Door",
+
+      "level": "Ground",
+
+      "properties": {
+        "width": 1,
+        "height": 2
+      }
+    }
+  ]
+}
