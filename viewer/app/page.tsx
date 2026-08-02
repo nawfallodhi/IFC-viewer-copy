@@ -80,9 +80,18 @@ export default function Home() {
 
   const getAttr = (key: string) => {
     if (!selectedItem) return null
-    const attr = (selectedItem as any)[key]
-    if (!attr) return null
-    return attr.value !== undefined ? attr.value : null
+
+    const attr = (selectedItem as Record<string, unknown>)[key]
+
+    if (
+      attr &&
+      typeof attr === 'object' &&
+      'value' in attr
+    ) {
+      return (attr as { value: unknown }).value
+    }
+
+    return null
   }
 
   const severityColor = (severity: string) => {
@@ -515,7 +524,7 @@ export default function Home() {
   )
 }
 
-function PropertyRow({ label, value }: { label: string; value: any }) {
+function PropertyRow({ label, value }: { label: string; value: unknown }) {
   if (value === null || value === undefined) return null
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
