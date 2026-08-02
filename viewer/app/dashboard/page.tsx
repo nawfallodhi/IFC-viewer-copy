@@ -58,8 +58,8 @@ export default function Dashboard() {
   }
 
   useEffect(() => {
-    fetchData()
     const interval = setInterval(fetchData, 5000)
+    setTimeout(fetchData,0)
     return () => clearInterval(interval)
   }, [])
 
@@ -278,7 +278,7 @@ export default function Dashboard() {
   )
 }
 
-function StatCard({ label, value, color }: { label: string; value: any; color: string }) {
+function StatCard({ label, value, color }: { label: string; value: string | number; color: string }) {
   return (
     <div style={{
       ...cardStyle,
