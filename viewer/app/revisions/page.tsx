@@ -5,6 +5,7 @@ import { diffSnapshots, SnapshotDiff } from '@/utils/diffSnapshots'
 import { BIMSnapshot } from '@/types/snapshot'
 import snapshotV1 from '@/mock/snapshot_v1.json'
 import snapshotV2 from '@/mock/snapshot_v2.json'
+import Link from 'next/link'
 
 export default function RevisionsPage() {
   const [diff, setDiff] = useState<SnapshotDiff | null>(null)
@@ -227,8 +228,8 @@ export default function RevisionsPage() {
 
       {/* nav links */}
       <div style={{ marginTop: '24px', display: 'flex', gap: '16px' }}>
-        <a href="/" style={linkStyle}>← Back to Viewer</a>
-        <a href="/dashboard" style={linkStyle}>Processing Dashboard</a>
+        <Link href="/" style={linkStyle}>← Back to Viewer</Link>
+        <Link href="/dashboard" style={linkStyle}>Processing Dashboard</Link>
       </div>
     </main>
   )
