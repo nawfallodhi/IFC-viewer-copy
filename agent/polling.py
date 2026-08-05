@@ -13,7 +13,7 @@ def check_ai_runtime_health():
     """
     try:
         response = requests.get(f"{AI_RUNTIME_URL}/health",timeout=5)
-        if response.status == 200:
+        if response.status_code == 200:
             data = response.json()
             return data.get("ollama_running",False)
     except requests.exceptions.ConnectionError:
