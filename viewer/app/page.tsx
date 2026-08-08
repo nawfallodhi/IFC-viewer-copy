@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import * as FRAGS from '@thatopen/fragments'
 import IFCViewer from '../components/IFCViewer'
 import { mockClashes, Clash } from '../lib/mockClashes'
+import Link from "next/link";
 
 export default function Home() {
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -79,9 +80,18 @@ export default function Home() {
 
   const getAttr = (key: string) => {
     if (!selectedItem) return null
-    const attr = (selectedItem as any)[key]
-    if (!attr) return null
-    return attr.value !== undefined ? attr.value : null
+
+    const attr = (selectedItem as Record<string, unknown>)[key]
+
+    if (
+      attr &&
+      typeof attr === 'object' &&
+      'value' in attr
+    ) {
+      return (attr as { value: unknown }).value
+    }
+
+    return null
   }
 
   const severityColor = (severity: string) => {
@@ -125,6 +135,24 @@ export default function Home() {
         >
           Load IFC File
         </button>
+
+        <Link
+          href="/dashboard"
+          style={{
+            padding: '10px 20px',
+            background: '#222',
+            color: '#aaa',
+            border: '1px solid #333',
+            borderRadius: '6px',
+            cursor: 'pointer',
+            fontFamily: 'sans-serif',
+            fontSize: '13px',
+            textDecoration: 'none',
+            textAlign: 'center'
+          }}
+        >
+          Processing Dashboard
+        </Link>
 
         {ifcFile && (
           <>
@@ -496,7 +524,7 @@ export default function Home() {
   )
 }
 
-function PropertyRow({ label, value }: { label: string; value: any }) {
+function PropertyRow({ label, value }: { label: string; value: unknown }) {
   if (value === null || value === undefined) return null
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>

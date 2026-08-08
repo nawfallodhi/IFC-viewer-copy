@@ -176,10 +176,17 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
         }
       }
 
-      const handleClick = async (e: MouseEvent) => {
+      interface RaycastResult {
+        localId: number
+        fragments: {
+          modelId: string
+        }
+      }
+
+      const handleClick = async () => {
         const casters = components.get(OBC.Raycasters)
         const caster = casters.get(world)
-        const result = await caster.castRay() as any
+        const result = await caster.castRay() as RaycastResult | null
 
         if (!result) {
           onItemClickRef.current(null)
@@ -190,9 +197,9 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
         const model = fragments.list.get(modelId)
         if (!model) return
 
-        const modelIdMap: OBC.ModelIdMap = {
-          [modelId]: new Set([result.localId])
-        }
+        // const modelIdMap: OBC.ModelIdMap = {
+        //   [modelId]: new Set([result.localId])
+        // }
 
         const [data] = await model.getItemsData([result.localId])
         onItemClickRef.current(data)
