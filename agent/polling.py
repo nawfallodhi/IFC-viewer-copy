@@ -4,6 +4,7 @@ import requests
 import config
 from auth import get_headers
 from status import record_job
+from sync import push_bim_snapshot
 
 AI_RUNTIME_URL = "http://localhost:8000"
 
@@ -59,6 +60,10 @@ def process_ifc_job(job):
     will run Richard's IFC parser here    """
     print(f"Processing IFC job {job['job_id']}...")
     # --- Richard's IFC processor goes here ---
+    # once it returns a snapshot, push it to cloud
+    # example:
+    # snapshot = richard_process_ifc(job)
+    # push_bim_snapshot(snapshot)
     return True
 
 

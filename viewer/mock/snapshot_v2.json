@@ -1,0 +1,33 @@
+{
+  "projectId": "demo",
+  "revision": 2,
+  "createdAt": "2026-08-02",
+
+  "elements": [
+    {
+      "guid": "wall-001",
+      "type": "Wall",
+      "name": "Exterior Wall",
+
+      "level": "Ground",
+
+      "properties": {
+        "length": 6,
+        "height": 3
+      }
+    },
+
+    {
+      "guid": "window-001",
+      "type": "Window",
+      "name": "Kitchen Window",
+
+      "level": "Ground",
+
+      "properties": {
+        "width": 2,
+        "height": 1.5
+      }
+    }
+  ]
+}

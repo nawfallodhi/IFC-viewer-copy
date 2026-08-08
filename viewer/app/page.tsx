@@ -154,6 +154,21 @@ export default function Home() {
           Processing Dashboard
         </Link>
 
+        <Link href="/revisions" style={{
+          padding: '10px 20px',
+          background: '#222',
+          color: '#aaa',
+          border: '1px solid #333',
+          borderRadius: '6px',
+          cursor: 'pointer',
+          fontFamily: 'sans-serif',
+          fontSize: '13px',
+          textDecoration: 'none',
+          textAlign: 'center' as const
+        }}>
+          Revision Comparison
+        </Link>
+
         {ifcFile && (
           <>
             <button
