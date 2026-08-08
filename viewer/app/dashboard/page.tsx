@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 
 interface Job {
@@ -299,14 +299,14 @@ function StatusRow({ label, value, color }: { label: string; value: string; colo
   )
 }
 
-const cardStyle: React.CSSProperties = {
+const cardStyle: CSSProperties = {
   background: 'rgba(255,255,255,0.03)',
   border: '1px solid #1a1a1a',
   borderRadius: '8px',
   padding: '16px'
 }
 
-const cardTitleStyle: React.CSSProperties = {
+const cardTitleStyle: CSSProperties = {
   margin: '0 0 14px 0',
   fontSize: '13px',
   color: '#555',
@@ -314,7 +314,7 @@ const cardTitleStyle: React.CSSProperties = {
   letterSpacing: '0.05em'
 }
 
-const thStyle: React.CSSProperties = {
+const thStyle: CSSProperties = {
   padding: '8px 12px',
   fontWeight: 400,
   fontSize: '11px',
@@ -322,7 +322,7 @@ const thStyle: React.CSSProperties = {
   letterSpacing: '0.05em'
 }
 
-const tdStyle: React.CSSProperties = {
+const tdStyle: CSSProperties = {
   padding: '10px 12px',
   color: '#aaa'
 }

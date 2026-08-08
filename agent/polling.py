@@ -181,7 +181,7 @@ def update_job_status(job_id, status, error=None):
     
     possible statuses:
     - queued    → set by cloud when job is created (not set by agent)
-    - Processing   → set by agent when it picks up the job
+    - processing → set by agent when it picks up the job
     - completed → set by agent when job finishes successfully
     - failed    → set by agent when something goes wrong
     """
@@ -231,7 +231,7 @@ def process_job(job):
             return
     
     # tell cloud this job is now running/processing
-    update_job_status(job_id, "Processing")
+    update_job_status(job_id, "processing")
     record_job(job_id, job_type, "processing")
     
     try:
@@ -266,17 +266,17 @@ def process_job(job):
         # if handler returned True - job succeeded
         if success:
             update_job_status(job_id, "completed")
-            record_job(job_id, job_type, "completed", duration=duration)
+            record_job(job_id, job_type, "completed", duration_ms=duration)
         else:
             update_job_status(job_id, "failed", error="Job returned unsuccessful")
-            record_job(job_id, job_type, "failed", duration=duration)
+            record_job(job_id, job_type, "failed", duration_ms=duration)
     
     # catches any unexpected crash during processing
     except Exception as e:
         duration = int((time.time() - start_time) * 1000)
         print(f"Job {job_id} crashed: {str(e)}")
         update_job_status(job_id, "failed", error=str(e))
-        record_job(job_id, job_type, "failed", duration=duration, error=str(e))
+        record_job(job_id, job_type, "failed", duration_ms=duration, error=str(e))
 
 
 
@@ -287,7 +287,7 @@ def poll_jobs():
     
     try:
         response = requests.get(
-            f"{config.API_URL}/jobs/{job_id}/",  # placeholder endpoint
+            f"{config.API_URL}/jobs/",
             headers=get_headers(),
             params={"device_id": config.DEVICE_ID}
         )
