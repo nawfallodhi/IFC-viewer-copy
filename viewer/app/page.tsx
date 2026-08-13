@@ -1,9 +1,10 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import * as FRAGS from '@thatopen/fragments'
 import IFCViewer from '../components/IFCViewer'
 import { mockClashes, Clash } from '../lib/mockClashes'
+import { saveIFCFile, getIFCFile } from '@/lib/ifcStorage'
 import Link from "next/link";
 
 export default function Home() {
@@ -24,11 +25,14 @@ export default function Home() {
     focusClash: (clash: Clash) => void
   } | null>(null)
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
       setFileName(file.name)
       setIfcFile(file)
+
+      await saveIFCFile(file)
+
       setCategories([])
       setHiddenCategories(new Set())
       setLayersOpen(false)
@@ -36,6 +40,19 @@ export default function Home() {
       setSelectedClash(null)
     }
   }
+
+  useEffect(() => {
+    const restoreIFCFile = async () => {
+      const savedFile = await getIFCFile()
+
+      if (savedFile) {
+        setFileName(savedFile.name)
+        setIfcFile(savedFile)
+      }
+    }
+
+    restoreIFCFile()
+  }, [])
 
   const handleItemClick = (data: FRAGS.ItemData | null) => {
     setSelectedItem(data)
