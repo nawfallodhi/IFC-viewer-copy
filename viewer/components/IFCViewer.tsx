@@ -29,6 +29,7 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
     ifcLoader: OBC.IfcLoader
     handleClick: (e: MouseEvent) => Promise<void>
     handleResize: () => void
+    disposeClashMarkers : () => void
   }> | null>(null)
   const onItemClickRef = useRef(onItemClick)
 
@@ -61,13 +62,18 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
 
       components.get(OBC.Grids).create(world)
 
-      const stats = new Stats()
-      stats.showPanel(2)
-      document.body.append(stats.dom)
-      stats.dom.style.left = '0px'
-      stats.dom.style.zIndex = 'unset'
-      world.renderer.onBeforeUpdate.add(() => stats.begin())
-      world.renderer.onAfterUpdate.add(() => stats.end())
+      let stats: Stats | null = null
+
+      if (process.env.NODE_ENV === 'development'){
+        stats = new Stats()
+        stats.showPanel(2)
+        document.body.append(stats.dom)
+        stats.dom.style.left = '0px'
+        stats.dom.style.zIndex = 'unset'
+
+        world.renderer.onBeforeUpdate.add(() => stats?.begin())
+        world.renderer.onAfterUpdate.add(() => stats?.end())
+      }
 
       const workerUrl = await OBC.FragmentsManager.getWorker()
       const fragments = components.get(OBC.FragmentsManager)
@@ -85,7 +91,7 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
         if (!('isLodMaterial' in material && material.isLodMaterial)) {
           material.polygonOffset = true
           material.polygonOffsetUnits = 1
-          material.polygonOffsetFactor = Math.random()
+          material.polygonOffsetFactor = 1
         }
       })
 
@@ -103,6 +109,21 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
       //clash marker systems
 
       const clashMarkers: THREE.Mesh[] = []
+
+      const disposeClashMarkers = () => {
+        for (const marker of clashMarkers) {
+          world.scene.three.remove(marker)
+          marker.geometry.dispose()
+
+          if (Array.isArray(marker.material)) {
+            marker.material.forEach(material => material.dispose())
+          } else {
+            marker.material.dispose()
+          }
+        }
+
+        clashMarkers.length = 0
+      }
 
       const severityColor = (severity:string)=>{
         if(severity === 'critical') return 0xff3333
@@ -139,11 +160,7 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
           },
           addClashMarkers: (clashes: Clash[]) => {
             // remove existing markers
-            for (const marker of clashMarkers) {
-              world.scene.three.remove(marker)
-              marker.geometry.dispose()
-            }
-            clashMarkers.length = 0
+            disposeClashMarkers()
 
             // add new markers
             for (const clash of clashes) {
@@ -212,8 +229,10 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
       }
       window.addEventListener('resize', handleResize)
 
-      return { components, world, ifcLoader, handleClick, handleResize }
+      return { components, world, ifcLoader, handleClick, handleResize, disposeClashMarkers }
     }
+    
+    const container = containerRef.current
 
     setupPromiseRef.current = setup().then((result) => {
       console.log('SETUP COMPLETE')
@@ -224,9 +243,10 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
     })
 
     return () => {
-      setupPromiseRef.current?.then(({ components, handleClick, handleResize }) => {
-        containerRef.current?.removeEventListener('click', handleClick)
+      setupPromiseRef.current?.then(({ components, handleClick, handleResize, disposeClashMarkers }) => {
+        container?.removeEventListener('click', handleClick)
         window.removeEventListener('resize', handleResize)
+        disposeClashMarkers()
         components.dispose()
       })
     }
@@ -235,16 +255,27 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
   useEffect(() => {
     if (!ifcFile || !setupPromiseRef.current) return
 
+    let cancelled = false
+
     const load = async () => {
       const { world, ifcLoader, components } = await setupPromiseRef.current!
+
+      if (cancelled) return
 
       console.log('Loading IFC file:', ifcFile.name)
 
       const buffer = await ifcFile.arrayBuffer()
+
+      if (cancelled) return
+
       const data = new Uint8Array(buffer)
       await ifcLoader.load(data, true, ifcFile.name)
 
+      if (cancelled) return
+
       await world.camera.fitToItems()
+
+      if (cancelled) return
 
       console.log('IFC model loaded successfully')
 
@@ -252,16 +283,23 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
       const fragments = components.get(OBC.FragmentsManager)
       const categorySet = new Set<string>()
       for (const [, model] of fragments.list) {
+        if (cancelled) return
         const cats = await model.getItemsWithGeometryCategories()
         for (const cat of cats) {
           if (cat) categorySet.add(cat)
         }
       }
-      onCategoriesLoaded?.([...categorySet].sort())
+      if(!cancelled){
+        onCategoriesLoaded?.([...categorySet].sort())
+      }
     }
 
     load().catch(console.error)
-  }, [ifcFile])
+
+    return () => {
+      cancelled = true
+    }
+  }, [ifcFile, onCategoriesLoaded])
 
   return (
     <div
