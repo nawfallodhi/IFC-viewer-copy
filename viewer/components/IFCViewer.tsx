@@ -17,6 +17,7 @@ interface IFCViewerProps {
     isolateCategories: (categories: string[]) => void
     addClashMarkers:(clashes: Clash[]) => void
     focusClash: (clash:Clash) => void
+    clearModel: () => Promise<void>
   } | null>
 }
 
@@ -189,6 +190,26 @@ export default function IFCViewer({ ifcFile, onItemClick, onCategoriesLoaded, vi
               x, y, z,
               true
             )
+          },
+
+          clearModel: async () => {
+            for (const marker of clashMarkers) {
+              world.scene.three.remove(marker)
+              marker.geometry.dispose()
+
+              if (marker.material instanceof THREE.Material) {
+                marker.material.dispose()
+              }
+            }
+
+            clashMarkers.length = 0
+
+            for (const [modelId, model] of fragments.list) {
+              world.scene.three.remove(model.object)
+              fragments.list.delete(modelId)
+            }
+
+            await fragments.core.update(true)
           }
         }
       }

@@ -4,7 +4,7 @@ import { useRef, useState, useEffect } from 'react'
 import * as FRAGS from '@thatopen/fragments'
 import IFCViewer from '../components/IFCViewer'
 import { mockClashes, Clash } from '../lib/mockClashes'
-import { saveIFCFile, getIFCFile } from '@/lib/ifcStorage'
+import { saveIFCFile, getIFCFile, clearIFCFile } from '@/lib/ifcStorage'
 import Link from "next/link";
 
 export default function Home() {
@@ -23,6 +23,7 @@ export default function Home() {
     isolateCategories: (categories: string[]) => void
     addClashMarkers: (clashes: Clash[]) => void
     focusClash: (clash: Clash) => void
+    clearModel: () => Promise<void>
   } | null>(null)
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,6 +57,24 @@ export default function Home() {
 
   const handleItemClick = (data: FRAGS.ItemData | null) => {
     setSelectedItem(data)
+  }
+
+  const handleClearModel = async () => {
+    await viewerRef.current?.clearModel()
+    await clearIFCFile()
+
+    setIfcFile(null)
+    setFileName('')
+    setCategories([])
+    setHiddenCategories(new Set())
+    setLayersOpen(false)
+    setClashesVisible(false)
+    setSelectedClash(null)
+    setSelectedItem(null)
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
   }
 
   const handleResetVisibility = () => {
@@ -185,6 +204,23 @@ export default function Home() {
         }}>
           Revision Comparison
         </Link>
+
+        <button
+          onClick={handleClearModel}
+          disabled={!ifcFile}
+          style={{
+            padding: '10px 16px',
+            background: 'transparent',
+            color: ifcFile ? '#ff5555' : '#555',
+            border: '1px solid #333',
+            borderRadius: '6px',
+            cursor: ifcFile ? 'pointer' : 'not-allowed',
+            fontFamily: 'sans-serif',
+            fontSize: '13px'
+          }}
+        >
+          Clear Model
+        </button>
 
         {ifcFile && (
           <>
