@@ -1,5 +1,5 @@
 import requests
-import config
+from . import config
 
 
 #logs into krafzen with credentials, returns a jwt token
@@ -8,7 +8,7 @@ def login():
 
     data_load = {
         "email": config.EMAIL,
-        "password": config.PASSOWRD
+        "password": config.PASSWORD
     }
 
     try:

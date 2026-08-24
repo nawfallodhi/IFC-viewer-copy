@@ -1,13 +1,13 @@
 import time
 import threading
 import uvicorn
-import config
-from auth import login
-from registration import register_device, is_registered
-from heartbeat import start_heartbeat
-from polling import start_polling
+from . import config
+from .auth import login
+from .registration import register_device, is_registered
+from .heartbeat import start_heartbeat
+from .polling import start_polling
 from fastapi import FastAPI
-from status import get_status
+from .status import get_status
 import requests
 
 # Status API APP

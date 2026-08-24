@@ -1,6 +1,6 @@
 import requests
-import config
-from auth import get_headers
+from . import config
+from .auth import get_headers
 
 def push_bim_snapshot(snapshot: dict) -> bool:
     """

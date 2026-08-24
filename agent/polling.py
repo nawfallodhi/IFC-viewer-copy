@@ -1,10 +1,10 @@
 import time
 import threading
 import requests
-import config
-from auth import get_headers
-from status import record_job
-from sync import push_bim_snapshot
+from . import config
+from .auth import get_headers
+from .status import record_job
+from .sync import push_bim_snapshot
 
 AI_RUNTIME_URL = "http://localhost:8000"
 
