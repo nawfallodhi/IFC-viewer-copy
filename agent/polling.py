@@ -2,7 +2,7 @@ import time
 import threading
 import requests
 from . import config
-from .auth import get_headers
+from .auth import get_device_headers
 from .status import record_job
 from .sync import push_bim_snapshot
 
@@ -204,7 +204,7 @@ def update_job_status(job_id, status, error=None):
         response = requests.post(
             f"{config.API_URL}/jobs/{job_id}/advance",  # placeholder endpoint
             json=payload,
-            headers=get_headers()
+            headers=get_device_headers()
         )
         
         if response.status_code == 200:
@@ -293,7 +293,7 @@ def poll_jobs():
     try:
         response = requests.get(
             f"{config.API_URL}/jobs/",
-            headers=get_headers(),
+            headers=get_device_headers(),
             params={"device_id": config.DEVICE_ID}
         )
         

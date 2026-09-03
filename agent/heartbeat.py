@@ -2,7 +2,7 @@ import time
 import threading
 import requests
 from . import config
-from .auth import get_headers
+from .auth import get_device_headers
 
 _last_heartbeat_status = {"sent": False, "timestamp": None, "error": None}
 
@@ -20,7 +20,7 @@ def send_heartbeat():
         response = requests.post(
             f"{config.API_URL}/agent/heartbeat",  # placeholder - not built yet on cloud side
             json=payload,
-            headers=get_headers(),
+            headers=get_device_headers(),
             timeout=5
         )
         if response.status_code == 200:
